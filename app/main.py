@@ -1,6 +1,7 @@
-
 from fastapi import FastAPI
-from app.routes import logs, incidents
+
+from app.routes import logs, incidents, runbooks
+
 
 app = FastAPI(
     title="IncidentPilot API",
@@ -8,16 +9,23 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Connect the log upload routes to the main application
+
 app.include_router(
     logs.router,
     prefix="/logs",
     tags=["Logs"]
 )
+
 app.include_router(
     incidents.router,
     prefix="/incidents",
     tags=["Incidents"]
+)
+
+app.include_router(
+    runbooks.router,
+    prefix="/runbooks",
+    tags=["Runbooks"]
 )
 
 
@@ -28,7 +36,7 @@ def health_check():
         "message": "IncidentPilot backend is running"
     }
 
-# Path parameter: identifies a particular log
+
 @app.get("/logs/{log_id}")
 def get_log(log_id: int):
     return {
@@ -37,7 +45,6 @@ def get_log(log_id: int):
     }
 
 
-# Query parameter: filters logs by their level
 @app.get("/logs")
 def filter_logs(level: str = "ERROR"):
     return {
