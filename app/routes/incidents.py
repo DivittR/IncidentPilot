@@ -24,13 +24,7 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 TOP_K = 5
-
-# Empirical pre-filter based on the two current test cases:
-# payment incident top scores: approximately 0.73-0.80
-# unrelated satellite incident top score: 0.6456
-# This is a prototype heuristic, not a universal relevance boundary.
 MINIMUM_SIMILARITY = 0.70
-
 MAX_LOG_REFERENCES = 10
 
 
@@ -64,9 +58,7 @@ def investigate_incident(
         )
 
     linked_logs = [
-        link.log
-        for link in incident.log_links
-        if link.log is not None
+        link.log for link in incident.log_links if link.log is not None
     ]
     linked_logs.sort(
         key=lambda item: (
@@ -106,14 +98,13 @@ def investigate_incident(
         f"Log: {log.severity} {log.service or ''} {log.message}"
         for log in linked_logs[:MAX_LOG_REFERENCES]
     )
-    retrieval_query = "\\n".join(query_parts)
+    retrieval_query = "\n".join(query_parts)
 
     try:
         query_embedding = embed_query(retrieval_query)
     except Exception as error:
         logger.exception(
-            "Embedding generation failed for incident %s",
-            incident_id
+            "Embedding generation failed for incident %s", incident_id
         )
         raise HTTPException(
             status_code=502,
@@ -123,7 +114,6 @@ def investigate_incident(
     distance_expression = RunbookChunk.embedding.cosine_distance(
         query_embedding
     )
-
     matches = (
         db.query(
             RunbookChunk,
@@ -137,26 +127,22 @@ def investigate_incident(
 
     scored_chunks = []
     for chunk, distance in matches:
-        score = round(1.0 - float(distance), 4)
         scored_chunks.append({
             "id": chunk.id,
             "source_title": chunk.source_title,
             "section": chunk.section,
             "content": chunk.content,
-            "similarity_score": score
+            "similarity_score": round(1.0 - float(distance), 4)
         })
 
-    # First-stage vector-similarity filter.
     candidate_chunks = [
         item for item in scored_chunks
         if item["similarity_score"] >= MINIMUM_SIMILARITY
     ]
 
     top_score = (
-        scored_chunks[0]["similarity_score"]
-        if scored_chunks else None
+        scored_chunks[0]["similarity_score"] if scored_chunks else None
     )
-
     retrieval_metadata = RetrievalMetadata(
         chunks_considered=len(scored_chunks),
         relevant_chunks=0,
@@ -177,12 +163,10 @@ def investigate_incident(
         )
         for log in linked_logs[:MAX_LOG_REFERENCES]
     ]
-
     facts_response = IncidentFacts(**incident_facts)
 
     def insufficient_evidence_report(reason: str):
         retrieval_metadata.relevant_chunks = 0
-
         return InvestigationReport(
             status="not_enough_evidence",
             incident=facts_response,
@@ -210,7 +194,6 @@ def investigate_incident(
             f"similarity threshold of {MINIMUM_SIMILARITY:.2f}."
         )
 
-    # Second-stage semantic relevance validation.
     try:
         relevance = assess_runbook_relevance(
             incident_facts=incident_facts,
@@ -222,8 +205,6 @@ def investigate_incident(
             "Runbook relevance validation failed for incident %s",
             incident_id
         )
-        # Fail closed: an unavailable relevance judge must not be treated
-        # as permission to produce an AI diagnosis.
         raise HTTPException(
             status_code=502,
             detail=(
@@ -235,8 +216,7 @@ def investigate_incident(
     if not relevance.relevant:
         return insufficient_evidence_report(
             "The semantic relevance check judged the retrieved runbook "
-            "passages as not directly applicable: "
-            + relevance.rationale
+            "passages as not directly applicable: " + relevance.rationale
         )
 
     retrieval_metadata.relevant_chunks = len(candidate_chunks)
@@ -255,21 +235,23 @@ def investigate_incident(
     ]
 
     try:
-        draft = generate_investigation_draft(
+        draft, tool_execution = generate_investigation_draft(
             incident_facts=incident_facts,
             linked_logs=safe_log_context,
-            runbook_evidence=candidate_chunks
+            runbook_evidence=candidate_chunks,
+            db=db,
+            expected_incident_id=incident_id
         )
     except Exception as error:
         logger.exception(
-            "Gemini investigation generation failed for incident %s",
+            "Gemini investigation or tool execution failed for incident %s",
             incident_id
         )
         raise HTTPException(
             status_code=502,
             detail=(
-                "The investigation model failed to produce a valid "
-                "structured report. Check the server logs."
+                "Gemini investigation or approved tool execution failed. "
+                "Check the server logs."
             )
         ) from error
 
@@ -283,10 +265,13 @@ def investigate_incident(
         "similarity threshold; it is not a guarantee of correctness."
     )
 
-    if not linked_logs:
+    if tool_execution.status == "rejected":
         limitations.append(
-            "No supporting log rows are linked to this incident."
+            "The requested metrics tool call was rejected by backend "
+            "validation. Database metrics were not retrieved."
         )
+    if not linked_logs:
+        limitations.append("No supporting log rows are linked to this incident.")
 
     return InvestigationReport(
         status="investigation_complete",
@@ -297,5 +282,6 @@ def investigate_incident(
         evidence_references=log_references + runbook_references,
         retrieval=retrieval_metadata,
         limitations=limitations[:10],
-        generation_model=GENERATION_MODEL
+        generation_model=GENERATION_MODEL,
+        tool_execution=tool_execution
     )

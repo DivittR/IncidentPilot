@@ -89,6 +89,13 @@ class RetrievalMetadata(BaseModel):
     top_similarity_score: float | None = None
 
 
+class ToolExecutionTrace(BaseModel):
+    tool_name: str
+    executed_by: Literal["backend"]
+    status: Literal["executed", "rejected"]
+    returned_fields: list[str] = Field(default_factory=list)
+
+
 class InvestigationReport(BaseModel):
     status: Literal["investigation_complete", "not_enough_evidence"]
     incident: IncidentFacts
@@ -99,3 +106,4 @@ class InvestigationReport(BaseModel):
     retrieval: RetrievalMetadata
     limitations: list[str] = Field(default_factory=list)
     generation_model: str | None = None
+    tool_execution: ToolExecutionTrace | None = None
