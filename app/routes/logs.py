@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import (
     APIRouter,
@@ -78,9 +78,12 @@ async def upload_logs(
             parsed_timestamp = None
 
             if record.get("timestamp"):
-                parsed_timestamp = datetime.fromisoformat(
-                    record["timestamp"]
-                )
+                parsed_timestamp = datetime.fromisoformat(record["timestamp"])
+
+                if parsed_timestamp.tzinfo is None:
+                    parsed_timestamp = parsed_timestamp.replace(tzinfo=timezone.utc)
+                else:
+                    parsed_timestamp = parsed_timestamp.astimezone(timezone.utc)
 
             log_entry = Log(
                 line_id=record["line_id"],
