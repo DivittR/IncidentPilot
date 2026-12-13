@@ -17,3 +17,11 @@ __pycache__/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Node.js dependencies and build output
+node_modules/
+frontend/dist/
+
+# Node.js dependencies and build output
+node_modules/
+frontend/dist/

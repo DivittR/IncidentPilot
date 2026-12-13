@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -26,6 +26,78 @@ logger = logging.getLogger(__name__)
 TOP_K = 5
 MINIMUM_SIMILARITY = 0.70
 MAX_LOG_REFERENCES = 10
+
+
+def _serialize_incident(incident: Incident, log_limit: int = 5) -> dict:
+    """Return incident facts and real linked log examples for the dashboard."""
+    linked_logs = [
+        link.log for link in incident.log_links if link.log is not None
+    ]
+    linked_logs.sort(
+        key=lambda item: (
+            item.timestamp is None,
+            item.timestamp.isoformat() if item.timestamp else ""
+        )
+    )
+
+    return {
+        "incident_id": incident.incident_id,
+        "service": incident.service,
+        "severity": incident.severity,
+        "message": incident.message,
+        "occurrence_count": incident.occurrence_count,
+        "start_time": incident.start_time.isoformat(),
+        "end_time": incident.end_time.isoformat(),
+        "supporting_log_count": len(linked_logs),
+        "example_logs": [
+            {
+                "log_id": log.id,
+                "line_id": log.line_id,
+                "timestamp": log.timestamp.isoformat() if log.timestamp else None,
+                "severity": log.severity,
+                "service": log.service,
+                "message": log.message,
+            }
+            for log in linked_logs[:log_limit]
+        ],
+    }
+
+
+@router.get("")
+def list_incidents(
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db)
+):
+    """List recent incidents with a small set of linked log examples."""
+    incidents = (
+        db.query(Incident)
+        .order_by(Incident.start_time.desc())
+        .limit(limit)
+        .all()
+    )
+    return {
+        "count": len(incidents),
+        "incidents": [_serialize_incident(item, log_limit=5) for item in incidents],
+    }
+
+
+@router.get("/{incident_id}")
+def get_incident(
+    incident_id: str,
+    db: Session = Depends(get_db)
+):
+    """Return one incident and its linked log examples."""
+    incident = (
+        db.query(Incident)
+        .filter(Incident.incident_id == incident_id)
+        .first()
+    )
+    if incident is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Incident '{incident_id}' was not found"
+        )
+    return _serialize_incident(incident, log_limit=50)
 
 
 @router.post("/search")
