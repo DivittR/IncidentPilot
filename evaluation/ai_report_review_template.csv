@@ -1,0 +1,11 @@
+case_id,incident_id,report_status,incident_facts_match_logs,possible_causes_supported_by_evidence,recommended_checks_relevant,evidence_references_valid,unsupported_or_invented_claims,review_result,reviewer_notes
+AI01,,,,,,,,,
+AI02,,,,,,,,,
+AI03,,,,,,,,,
+AI04,,,,,,,,,
+AI05,,,,,,,,,
+AI06,,,,,,,,,
+AI07,,,,,,,,,
+AI08,,,,,,,,,
+AI09,,,,,,,,,
+AI10,,,,,,,,,

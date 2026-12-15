@@ -1,0 +1,11 @@
+query_id,query,expected_source_title,expected_section
+R01,Checkout payment requests repeatedly time out; what should I check first?,Payment Gateway Timeouts,First Checks
+R02,The payment processor is slow or rate-limiting requests. What causes could explain this?,Payment Gateway Timeouts,Common Causes
+R03,Customers see pending payments and inconsistent payment completion status.,Payment Gateway Timeouts,Symptoms
+R04,"Before retrying a timed-out payment, how do we verify the transaction and recover safely?",Payment Gateway Timeouts,Recovery and Verification
+R05,Our application cannot connect to PostgreSQL and database calls fail.,Database Connection Failures,Symptoms
+R06,"How can I verify the database host, port, credentials and DATABASE_URL?",Database Connection Failures,First Checks
+R07,Postgres has reached its connection limit and the firewall may block access. What are common causes?,Database Connection Failures,Common Causes
+R08,"After restoring database connectivity, what steps confirm the application is healthy?",Database Connection Failures,Recovery and Verification
+R09,"The API is returning a sudden spike in HTTP 500, 502 and 503 responses.",HTTP 5xx Error Spikes,Symptoms
+R10,An application deployment may have caused resource exhaustion and errors. How should it be checked and recovered?,HTTP 5xx Error Spikes,Recovery and Verification

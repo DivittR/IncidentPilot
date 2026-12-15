@@ -1,7 +1,14 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes import logs, incidents, runbooks
+from app.rate_limit import InvestigationRateLimitMiddleware
 
 
 app = FastAPI(
@@ -12,12 +19,22 @@ app = FastAPI(
 
 # Allow the local Vite development/preview server to call this API.
 app.add_middleware(
+    InvestigationRateLimitMiddleware,
+    investigation_limit=5,
+    runbook_search_limit=10,
+    window_seconds=60,
+)
+
+app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
+        origin.strip()
+        for origin in (
+            os.getenv("CORS_ALLOWED_ORIGINS")
+            or "http://localhost:5173,http://127.0.0.1:5173,"
+               "http://localhost:4173,http://127.0.0.1:4173"
+        ).split(",")
+        if origin.strip()
     ],
     allow_credentials=False,
     allow_methods=["*"],
