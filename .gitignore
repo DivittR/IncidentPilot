@@ -25,3 +25,6 @@ frontend/dist/
 # Node.js dependencies and build output
 node_modules/
 frontend/dist/
+
+# Vite cache
+.vite/
